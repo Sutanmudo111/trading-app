@@ -1,0 +1,1588 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quantitative Trading Dashboard - RSI Backtesting REAL DATA</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@2.2.1/dist/chartjs-plugin-annotation.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #3498db 100%);
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.2em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .tabs {
+            display: flex;
+            background: #34495e;
+            flex-wrap: wrap;
+        }
+
+        .tab {
+            padding: 15px 30px;
+            color: white;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s;
+            flex: 1;
+            min-width: 200px;
+            text-align: center;
+        }
+
+        .tab.active {
+            background: #2c3e50;
+            border-bottom: 3px solid #3498db;
+        }
+
+        .tab:hover {
+            background: #3d566e;
+        }
+
+        .tab-content {
+            display: none;
+            padding: 25px;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        input, select, button {
+            padding: 12px 15px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+
+        input:focus, select:focus {
+            border-color: #3498db;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
+        }
+
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        button:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+        }
+
+        button:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Dashboard Layout */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+
+        @media (max-width: 1200px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .chart-container {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            border: 1px solid #e9ecef;
+        }
+
+        .chart-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #2c3e50;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .performance-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .metric-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            border: 1px solid #e9ecef;
+            text-align: center;
+            transition: transform 0.3s;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .metric-value {
+            font-size: 24px;
+            font-weight: bold;
+            margin: 10px 0;
+            color: #2c3e50;
+        }
+
+        .metric-label {
+            font-size: 14px;
+            color: #7f8c8d;
+            font-weight: 500;
+        }
+
+        .positive {
+            color: #27ae60;
+        }
+
+        .negative {
+            color: #e74c3c;
+        }
+
+        .neutral {
+            color: #f39c12;
+        }
+
+        /* Trade Log Table */
+        .trades-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            border-radius: 8px;
+            overflow: hidden;
+            font-size: 14px;
+        }
+
+        .trades-table th,
+        .trades-table td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .trades-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #2c3e50;
+            position: sticky;
+            top: 0;
+        }
+
+        .trades-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .trade-type {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .type-stop-loss {
+            background: #fee;
+            color: #e74c3c;
+        }
+
+        .type-take-profit {
+            background: #efe;
+            color: #27ae60;
+        }
+
+        .type-rsi-exit {
+            background: #eef;
+            color: #3498db;
+        }
+
+        .type-open-position {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        /* Strategy Config */
+        .strategy-config {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 25px;
+            border-left: 4px solid #3498db;
+        }
+
+        .config-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .config-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .config-value {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            font-size: 1.2em;
+            color: #7f8c8d;
+        }
+
+        .loading-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 2s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            text-align: center;
+            padding: 40px;
+            font-size: 1.2em;
+            color: #e74c3c;
+            background: #fdf2f2;
+            border-radius: 10px;
+            border: 1px solid #e74c3c;
+        }
+
+        .disclaimer {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            font-size: 0.9em;
+            line-height: 1.5;
+        }
+
+        /* LQ45 Scanner Styles */
+        .scanner-controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .scanner-results {
+            max-height: 600px;
+            overflow-y: auto;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .stocks-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        .stocks-table th,
+        .stocks-table td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .stocks-table th {
+            background: #f8f9fa;
+            cursor: pointer;
+            position: sticky;
+            top: 0;
+            transition: background 0.3s;
+        }
+
+        .stocks-table th:hover {
+            background: #e9ecef;
+        }
+
+        /* Risk Management Styles */
+        .risk-calculator-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .risk-calculator-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .calculator-input, .calculator-result {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 10px;
+        }
+
+        .input-field {
+            margin-bottom: 20px;
+        }
+
+        .input-field label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .result-item {
+            background: white;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #3498db;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        .api-status {
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .api-status.connected {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .api-status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .api-status.warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+
+        /* Badge Styles */
+        .badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+
+        .badge-new {
+            background: #27ae60;
+            color: white;
+        }
+
+        .badge-fixed {
+            background: #3498db;
+            color: white;
+        }
+
+        .badge-improved {
+            background: #9b59b6;
+            color: white;
+        }
+
+        /* Trade Statistics */
+        .trade-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin: 15px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #7f8c8d;
+        }
+
+        /* Subchart Styles */
+        .subchart-container {
+            margin-top: 10px;
+            height: 120px;
+            position: relative;
+        }
+
+        .subchart-label {
+            position: absolute;
+            top: 5px;
+            left: 10px;
+            z-index: 10;
+            background: rgba(52, 152, 219, 0.9);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>QUANTITATIVE TRADING DASHBOARD</h1>
+            <p>Relative Strength Index Backtesting</p>
+        </div>
+
+        <div class="tabs">
+            <div class="tab active" onclick="switchTab('single')">Single Stock Analysis</div>
+            <div class="tab" onclick="switchTab('lq45')">LQ45 Auto Scanner</div>
+            <div class="tab" onclick="switchTab('risk')">Risk Management</div>
+        </div>
+
+        <!-- Single Stock Analysis -->
+        <div id="single" class="tab-content active">
+            <div class="api-status" id="apiStatus">
+                Checking API connection...
+            </div>
+            
+            <div class="input-group">
+                <input type="text" id="stockTicker" placeholder="Masukkan kode saham (contoh: BBRI, BBCA, TLKM)" value="BBRI">
+                <select id="timePeriod">
+                    <option value="6mo">6 Bulan</option>
+                    <option value="1y" selected>1 Tahun</option>
+                    <option value="2y">2 Tahun</option>
+                    <option value="5y">5 Tahun</option>
+                </select>
+                <button onclick="analyzeStock()" id="analyzeBtn">Run Backtesting Analysis</button>
+            </div>
+            
+            <div id="singleResults">
+                <div class="loading">
+                    <div class="loading-spinner"></div>
+                    🔍 Masukkan kode saham dan klik "Run Backtesting Analysis"
+                </div>
+            </div>
+        </div>
+
+        <!-- LQ45 Auto Scanner -->
+        <div id="lq45" class="tab-content">
+            <div class="scanner-controls">
+                <button onclick="scanLQ45()" id="scanBtn" style="background: #e74c3c;">🚀 Scan LQ45 Stocks</button>
+                <select id="sortBy">
+                    <option value="totalReturn">Sort by: Total Return</option>
+                    <option value="sharpeRatio">Sort by: Sharpe Ratio</option>
+                    <option value="winRate">Sort by: Win Rate</option>
+                    <option value="maxDrawdown">Sort by: Max Drawdown</option>
+                    <option value="rsiBuy">Sort by: RSI Buy</option>
+                    <option value="rsiSell">Sort by: RSI Sell</option>
+                </select>
+                <div style="font-size: 14px; color: #7f8c8d;">
+                    Butuh waktu agak lama. Sabar ya!
+                </div>
+            </div>
+            
+            <div id="lq45Results">
+                <div class="loading">
+                    Klik "Scan LQ45 Stocks" untuk menganalisa saham LQ45 dengan REAL DATA dan risk management
+                </div>
+            </div>
+        </div>
+
+        <!-- Risk Management Calculator -->
+        <div id="risk" class="tab-content">
+            <div class="risk-calculator-grid">
+                <div class="calculator-input">
+                    <h3>📊 Input Parameter</h3>
+                    <div class="input-field">
+                        <label>Modal Total (Rp)</label>
+                        <input type="number" id="totalCapital" value="100000000" placeholder="100000000">
+                    </div>
+                    <div class="input-field">
+                        <label>Risk Per Trade (% dari modal)</label>
+                        <input type="number" id="riskPerTrade" value="2" step="0.1" placeholder="2">
+                    </div>
+                    <div class="input-field">
+                        <label>Harga Saham (Rp)</label>
+                        <input type="number" id="stockPrice" value="5000" placeholder="5000">
+                    </div>
+                    <div class="input-field">
+                        <label>Stop Loss (%)</label>
+                        <input type="number" id="stopLossPercent" value="5" placeholder="5">
+                    </div>
+                    <div class="input-field">
+                        <label>Broker Fee (%)</label>
+                        <input type="number" id="brokerFee" value="0.15" step="0.01" placeholder="0.15">
+                    </div>
+                    <button onclick="calculateRisk()" style="background: #27ae60;">📈 Hitung Position Sizing</button>
+                </div>
+                
+                <div class="calculator-result">
+                    <h3>🎯 Hasil Perhitungan Risk Management</h3>
+                    <div id="riskResults">
+                        <div class="result-item">
+                            <strong>Risk Amount per Trade:</strong><br>
+                            <span id="riskAmount">Rp 0</span>
+                        </div>
+                        <div class="result-item">
+                            <strong>Stop Loss Price:</strong><br>
+                            <span id="stopLossPrice">Rp 0</span>
+                        </div>
+                        <div class="result-item">
+                            <strong>Jumlah Lot yang bisa dibeli:</strong><br>
+                            <span id="lotQuantity">0 lot</span>
+                        </div>
+                        <div class="result-item">
+                            <strong>Total Investment:</strong><br>
+                            <span id="totalInvestment">Rp 0</span>
+                        </div>
+                        <div class="result-item">
+                            <strong>Portfolio Allocation:</strong><br>
+                            <span id="portfolioAllocation">0%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="disclaimer">
+                <strong>Risk Management Rules:</strong><br>
+                • Maximum risk 2% dari modal per trade<br>
+                • Stop loss bebas mau berapa persen, namun disarankan 5% per trade<br>
+                • Kalau sudah cuan, jangan lupa di TP kecuali yakin BAGGER!!!<br>
+                • Diversifikasi! Don't put your egg in one basket.<br>
+                • Hasil perhitungan untuk edukasi dan referensi quantitative trading
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:5001/api';
+        let analysisCache = new Map();
+        
+        // Check API connection on load
+        checkApiConnection();
+
+        async function checkApiConnection() {
+            const statusDiv = document.getElementById('apiStatus');
+            try {
+                const response = await fetch(`${API_BASE}/health`);
+                if (response.ok) {
+                    statusDiv.className = '';
+                    statusDiv.innerHTML = '';
+                } else {
+                    throw new Error('API not responding');
+                }
+            } catch (error) {
+                statusDiv.className = 'api-status error';
+                statusDiv.innerHTML = '❌ API Connection Failed - Pastikan backend Flask running di port 5001';
+            }
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            document.getElementById(tabName).classList.add('active');
+            event.currentTarget.classList.add('active');
+
+            if (tabName === 'risk') {
+                calculateRisk();
+            }
+        }
+
+        // ========== SINGLE STOCK ANALYSIS ==========
+        async function analyzeStock() {
+            const ticker = document.getElementById('stockTicker').value.toUpperCase().trim();
+            const period = document.getElementById('timePeriod').value;
+            const resultsDiv = document.getElementById('singleResults');
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            
+            if (!ticker) {
+                alert('');
+                return;
+            }
+            
+            // Validate ticker format
+            if (!/^[A-Z]{1,4}$/.test(ticker)) {
+                alert('Invalid ticker format. Use 1-4 uppercase letters (e.g., BBRI, BBCA)');
+                return;
+            }
+            
+            analyzeBtn.disabled = true;
+            analyzeBtn.textContent = 'Running Backtesting Analysis...';
+            resultsDiv.innerHTML = `
+                <div class="loading">
+                    <div class="loading-spinner"></div>
+                    🔄 Running BACKTESTING ANALYSIS for ${ticker}.JK...<br>
+                    <small>Including walk-forward optimization & risk management</small>
+                </div>
+            `;
+            
+            try {
+                // Check cache first
+                const cacheKey = `${ticker}_${period}`;
+                if (analysisCache.has(cacheKey)) {
+                    console.log('Using cached analysis');
+                    displaySingleResult(analysisCache.get(cacheKey));
+                    return;
+                }
+                
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 30000);
+                
+                const response = await fetch(`${API_BASE}/stock/${ticker}?period=${period}`, {
+                    signal: controller.signal
+                });
+                
+                clearTimeout(timeoutId);
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || `HTTP ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                // Cache the result
+                analysisCache.set(cacheKey, data);
+                displaySingleResult(data);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                let errorMessage = `❌ Error: ${error.message}<br><br>`;
+                
+                if (error.name === 'AbortError') {
+                    errorMessage += 'Request timeout. Coba lagi.';
+                } else {
+                    errorMessage += `
+                        Pastikan:<br>
+                        • Backend Flask running di port 5001<br>
+                        • Kode saham benar (contoh: BBRI, BBCA, TLKM)<br>
+                        • Internet connection aktif<br>
+                        • Coba period yang lebih pendek (6mo)
+                    `;
+                }
+                
+                resultsDiv.innerHTML = `<div class="error">${errorMessage}</div>`;
+            } finally {
+                analyzeBtn.disabled = false;
+                analyzeBtn.textContent = 'Run Backtesting Analysis';
+            }
+        }
+
+        function displaySingleResult(data) {
+    const performance = data.performance;
+    const trades = data.trades;
+    
+    // Calculate trade type statistics
+    const tradeTypes = {};
+    trades.forEach(trade => {
+        tradeTypes[trade.type] = (tradeTypes[trade.type] || 0) + 1;
+    });
+
+    const html = `
+        <!-- Header -->
+        <div class="chart-title">
+            <span class="badge badge-improved">WALK-FORWARD OPTIMIZED</span>
+        </div>
+
+        <!-- MAIN CHARTS SECTION - FULL WIDTH -->
+        <div>
+            <!-- Integrated Price + Volume + MACD Chart -->
+            <div class="chart-container" style="width: 100%; margin: 0 auto;">
+    <div class="chart-title">
+        Price Action dengan Volume & MACD Confirmation
+    </div>
+    
+    <!-- Price Chart (Main) -->
+    <div style="height: 400px;">
+        <canvas id="priceChart"></canvas>
+    </div>
+    
+    <!-- Volume & MACD Subcharts -->
+    <div class="subchart-container" style="height: 100%;">
+        <div class="subchart-label">VOLUME</div>
+        <canvas id="volumeSubchart"></canvas>
+    </div>
+    
+    <div class="subchart-container" style="height: 100%;">
+        <div class="subchart-label">MACD</div>
+        <canvas id="macdSubchart"></canvas>
+    </div>
+</div>
+            
+            <!-- RSI Chart -->
+            <div class="chart-container" style="margin-top: 20px;">
+                <div class="chart-title">
+                    RSI Indicator 
+                    <span style="font-size: 14px; color: #666;">
+                        (Optimized: Buy ≤ ${data.rsiBuy} | Sell ≥ ${data.rsiSell})
+                    </span>
+                </div>
+                <canvas id="rsiChart" height="100%"></canvas>
+            </div>
+        </div>
+
+        <!-- QUANTITATIVE PERFORMANCE REPORT - DI BAWAH CHARTS -->
+        <div class="chart-title" style="margin-top: 30px;">QUANTITATIVE PERFORMANCE REPORT</div>
+        
+        <div class="performance-grid">
+            <div class="metric-card">
+                <div class="metric-label">Total Return (Compounded)</div>
+                <div class="metric-value ${performance.totalReturnCompounded >= 0 ? 'positive' : 'negative'}">
+                    ${performance.totalReturnCompounded >= 0 ? '+' : ''}${performance.totalReturnCompounded}%
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Win Rate</div>
+                <div class="metric-value ${performance.winRate >= 50 ? 'positive' : 'negative'}">
+                    ${performance.winRate}%
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Max Drawdown</div>
+                <div class="metric-value negative">${performance.maxDrawdown}%</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Sharpe Ratio</div>
+                <div class="metric-value ${performance.sharpeRatio > 1 ? 'positive' : performance.sharpeRatio > 0 ? 'neutral' : 'negative'}">
+                    ${performance.sharpeRatio}
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Expectancy per Trade</div>
+                <div class="metric-value ${performance.expectancy >= 0 ? 'positive' : 'negative'}">
+                    ${performance.expectancy >= 0 ? '+' : ''}${performance.expectancy}%
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Profit Factor</div>
+                <div class="metric-value ${performance.profitFactor > 1.5 ? 'positive' : performance.profitFactor > 1 ? 'neutral' : 'negative'}">
+                    ${performance.profitFactor}
+                </div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Total Trades</div>
+                <div class="metric-value">${performance.totalTrades}</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Avg Winning Trade</div>
+                <div class="metric-value positive">+${performance.avgWinningTrade}%</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Avg Losing Trade</div>
+                <div class="metric-value negative">${performance.avgLosingTrade}%</div>
+            </div>
+        </div>
+
+        <!-- Trade Type Statistics -->
+        ${trades.length > 0 ? `
+        <div class="trade-stats">
+            <div class="stat-item">
+                <div class="stat-value" style="color: #3498db;">${tradeTypes['RSI_EXIT'] || 0}</div>
+                <div class="stat-label">RSI Exit</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" style="color: #27ae60;">${tradeTypes['TAKE_PROFIT'] || 0}</div>
+                <div class="stat-label">Take Profit</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" style="color: #e74c3c;">${tradeTypes['STOP_LOSS'] || 0}</div>
+                <div class="stat-label">Stop Loss</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" style="color: #f39c12;">${tradeTypes['OPEN_POSITION'] || 0}</div>
+                <div class="stat-label">Open Position</div>
+            </div>
+        </div>
+        ` : ''}
+
+        <!-- Enhanced Trade Log -->
+        <div class="chart-container" style="margin-top: 30px;">
+            <div class="chart-title">
+                Detailed Trade Log
+            </div>
+            <table class="trades-table">
+                <thead>
+                    <tr>
+                        <th>Buy Date</th>
+                        <th>Buy Price</th>
+                        <th>Sell Date</th>
+                        <th>Sell Price</th>
+                        <th>Return %</th>
+                        <th>Duration</th>
+                        <th>Exit Type</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${trades.map((trade, index) => `
+                        <tr>
+                            <td>${trade.buyDate}</td>
+                            <td>Rp ${trade.buyPrice.toLocaleString()}</td>
+                            <td>${trade.sellDate}</td>
+                            <td>Rp ${trade.sellPrice.toLocaleString()}</td>
+                            <td class="${trade.return >= 0 ? 'positive' : 'negative'}">
+                                ${trade.return >= 0 ? '+' : ''}${trade.return}%
+                            </td>
+                            <td>${trade.duration}d</td>
+                            <td>
+                                <span class="trade-type type-${trade.type.toLowerCase().replace('_', '-')}">
+                                    ${trade.type.replace('_', ' ')}
+                                </span>
+                            </td>
+                        </tr>
+                    `).join('')}
+                    ${trades.length === 0 ? 
+                        '<tr><td colspan="7" style="text-align: center; padding: 20px;">No trades generated in this period</td></tr>' : ''}
+                </tbody>
+            </table>
+            
+            <!-- Summary Stats -->
+            ${trades.length > 0 ? `
+            <div style="display: flex; justify-content: space-between; margin-top: 20px; padding: 0 15px; flex-wrap: wrap;">
+                <div><strong>AVG RETURN</strong><br><span class="${performance.avgReturn >= 0 ? 'positive' : 'negative'}">${performance.avgReturn >= 0 ? '+' : ''}${performance.avgReturn}%</span></div>
+                <div><strong>Avg Hold Days</strong><br>${performance.avgHoldDays}</div>
+                <div><strong>Completed Trades</strong><br>${trades.length}</div>
+                <div><strong>Win Rate</strong><br>${performance.winRate}%</div>
+            </div>
+            ` : ''}
+        </div>
+
+        <!-- Enhanced Strategy Configuration -->
+        <div class="strategy-config">
+            <div class="chart-title">
+                Enhanced Strategy Configuration
+            </div>
+            <div class="config-grid">
+                <div class="config-item">
+                    <span>Asset Symbol:</span>
+                    <span class="config-value">${data.symbol}</span>
+                </div>
+                <div class="config-item">
+                    <span>Backtest Period:</span>
+                    <span class="config-value">${data.period}</span>
+                </div>
+                <div class="config-item">
+                    <span>Optimization Method:</span>
+                    <span class="config-value">Walk-Forward</span>
+                </div>
+                <div class="config-item">
+                    <span>RSI Period:</span>
+                    <span class="config-value">${data.rsiPeriod}</span>
+                </div>
+                <div class="config-item">
+                    <span>Entry Signal:</span>
+                    <span class="config-value" style="color: #27ae60;">RSI ≤ ${data.rsiBuy}</span>
+                </div>
+                <div class="config-item">
+                    <span>Exit Signal:</span>
+                    <span class="config-value" style="color: #e74c3c;">RSI ≥ ${data.rsiSell}</span>
+                </div>
+                <div class="config-item">
+                    <span>Stop Loss:</span>
+                    <span class="config-value" style="color: #e74c3c;">-15%</span>
+                </div>
+                <div class="config-item">
+                    <span>Take Profit:</span>
+                    <span class="config-value" style="color: #27ae60;">+25%</span>
+                </div>
+                <div class="config-item">
+                    <span>Data Points:</span>
+                    <span class="config-value">${data.dataPoints}</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="disclaimer">
+            <strong>PERHATIAN!!!:</strong><br>
+            • For Educational & Research Purpose Only<br>
+            • Not Financial Advice - Always do your own due diligence
+        </div>
+    `;
+    
+    document.getElementById('singleResults').innerHTML = html;
+    
+    // Render semua charts
+    renderEnhancedPriceChart(data.priceData, data.trades);
+    renderEnhancedRSIChart(data.priceData, data.rsiBuy, data.rsiSell);
+    renderVolumeSubchart(data.priceData);
+    renderMACDSubchart(data.priceData);
+}
+
+        // ========== LQ45 AUTO SCANNER ==========
+        async function scanLQ45() {
+            const resultsDiv = document.getElementById('lq45Results');
+            const scanBtn = document.getElementById('scanBtn');
+            
+            scanBtn.disabled = true;
+            scanBtn.textContent = 'Scanning LQ45...';
+            resultsDiv.innerHTML = `
+                <div class="loading">
+                    <div class="loading-spinner"></div>
+                    🔄 Scanning LQ45 stocks with ENHANCED QUANTITATIVE ANALYSIS...<br>
+                    <small>This may take 20-30 seconds for 10 stocks</small>
+                </div>
+            `;
+            
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 60000);
+                
+                const response = await fetch(`${API_BASE}/lq45-scan`, {
+                    signal: controller.signal
+                });
+                
+                clearTimeout(timeoutId);
+                
+                if (!response.ok) {
+                    throw new Error('Failed to scan LQ45');
+                }
+                
+                const data = await response.json();
+                displayLQ45Results(data);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                resultsDiv.innerHTML = `
+                    <div class="error">
+                        ❌ Error scanning LQ45: ${error.message}<br><br>
+                        Pastikan backend running dan coba lagi dalam beberapa saat.
+                    </div>
+                `;
+            } finally {
+                scanBtn.disabled = false;
+                scanBtn.textContent = '🚀 Scan LQ45 Stocks';
+            }
+        }
+
+        function displayLQ45Results(results) {
+            const sortBy = document.getElementById('sortBy').value;
+            
+            // Sort results
+            const sortedResults = [...results].sort((a, b) => b[sortBy] - a[sortBy]);
+            
+            let html = `
+                <h3>📊 LQ45 Scanner Results - ${sortedResults.length} Stocks Analyzed</h3>
+                <div class="scanner-results">
+                <table class="stocks-table">
+                    <thead>
+                        <tr>
+                            <th onclick="sortTable('ticker')">Stock</th>
+                            <th onclick="sortTable('name')">Company</th>
+                            <th onclick="sortTable('bestBuyRSI')">RSI Buy</th>
+                            <th onclick="sortTable('bestSellRSI')">RSI Sell</th>
+                            <th onclick="sortTable('totalReturn')">Total Return</th>
+                            <th onclick="sortTable('winRate')">Win Rate</th>
+                            <th onclick="sortTable('maxDrawdown')">Max DD</th>
+                            <th onclick="sortTable('sharpeRatio')">Sharpe</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+            
+            sortedResults.forEach(stock => {
+                html += `
+                    <tr>
+                        <td><strong>${stock.ticker}</strong></td>
+                        <td>${stock.name.length > 20 ? stock.name.substring(0, 20) + '...' : stock.name}</td>
+                        <td><span style="color: #27ae60; font-weight: 600;">${stock.bestBuyRSI}</span></td>
+                        <td><span style="color: #e74c3c; font-weight: 600;">${stock.bestSellRSI}</span></td>
+                        <td><span class="${stock.totalReturn >= 0 ? 'positive' : 'negative'}">${stock.totalReturn >= 0 ? '+' : ''}${stock.totalReturn}%</span></td>
+                        <td><span class="${stock.winRate >= 50 ? 'positive' : 'negative'}">${stock.winRate}%</span></td>
+                        <td><span class="negative">${stock.maxDrawdown}%</span></td>
+                        <td><span class="${stock.sharpeRatio > 1 ? 'positive' : stock.sharpeRatio > 0 ? 'neutral' : 'negative'}">${stock.sharpeRatio}</span></td>
+                        <td><button onclick="analyzeSingle('${stock.ticker}')" style="padding: 6px 12px; font-size: 12px;">View Details</button></td>
+                    </tr>
+                `;
+            });
+            
+            html += `</tbody></table></div>`;
+            document.getElementById('lq45Results').innerHTML = html;
+        }
+
+        function sortTable(column) {
+            // Simple sorting implementation
+            const currentSort = document.getElementById('sortBy').value;
+            document.getElementById('sortBy').value = column;
+            scanLQ45();
+        }
+
+        function analyzeSingle(ticker) {
+            document.getElementById('stockTicker').value = ticker;
+            switchTab('single');
+            analyzeStock();
+        }
+
+        // ========== RISK MANAGEMENT CALCULATOR ==========
+        function calculateRisk() {
+            const capital = parseFloat(document.getElementById('totalCapital').value) || 0;
+            const riskPercent = parseFloat(document.getElementById('riskPerTrade').value) || 0;
+            const price = parseFloat(document.getElementById('stockPrice').value) || 0;
+            const stopLossPercent = parseFloat(document.getElementById('stopLossPercent').value) || 0;
+            const brokerFee = parseFloat(document.getElementById('brokerFee').value) || 0;
+            
+            if (capital <= 0 || price <= 0) {
+                ('');
+                return;
+            }
+            
+            // Calculations
+            const riskAmount = capital * (riskPercent / 100);
+            const stopLossPrice = price * (1 - stopLossPercent/100);
+            const riskPerShare = price - stopLossPrice;
+            
+            // Calculate maximum shares (considering broker fee)
+            const maxShares = Math.floor(riskAmount / (riskPerShare + (price * brokerFee / 100)));
+            const lotQuantity = Math.floor(maxShares / 100);
+            const totalShares = lotQuantity * 100;
+            const totalInvestment = totalShares * price;
+            const portfolioAllocation = ((totalInvestment / capital) * 100).toFixed(1);
+            
+            // Display results
+            document.getElementById('riskAmount').textContent = `Rp ${riskAmount.toLocaleString()}`;
+            document.getElementById('stopLossPrice').textContent = `Rp ${stopLossPrice.toLocaleString()}`;
+            document.getElementById('lotQuantity').textContent = `${lotQuantity} lot (${totalShares.toLocaleString()} Lembar)`;
+            document.getElementById('totalInvestment').textContent = `Rp ${totalInvestment.toLocaleString()}`;
+            document.getElementById('portfolioAllocation').textContent = `${portfolioAllocation}% dari total modal`;
+        }
+
+        // ========== ENHANCED CHART FUNCTIONS ==========
+        function renderEnhancedPriceChart(priceData, trades) {
+            const ctx = document.getElementById('priceChart').getContext('2d');
+            
+            // Create trade markers dengan type differentiation
+            const buyMarkers = [];
+            const sellMarkers = {
+                'RSI_EXIT': [],
+                'TAKE_PROFIT': [],
+                'STOP_LOSS': [],
+                'OPEN_POSITION': []
+            };
+            
+            trades.forEach(trade => {
+                // Find approximate index for buy date
+                const buyIndex = priceData.dates.findIndex(date => date === trade.buyDate);
+                if (buyIndex !== -1) {
+                    buyMarkers.push({
+                        x: buyIndex,
+                        y: priceData.prices[buyIndex]
+                    });
+                }
+                
+                // Find approximate index for sell date
+                const sellIndex = priceData.dates.findIndex(date => date === trade.sellDate);
+                if (sellIndex !== -1) {
+                    if (!sellMarkers[trade.type]) sellMarkers[trade.type] = [];
+                    sellMarkers[trade.type].push({
+                        x: sellIndex,
+                        y: priceData.prices[sellIndex]
+                    });
+                }
+            });
+
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: priceData.dates.map(date => {
+                        const d = new Date(date);
+                        return d.toLocaleDateString('id-ID', { month: 'short', year: '2-digit' });
+                    }),
+                    datasets: [
+                        {
+                            label: 'Close Price',
+                            data: priceData.prices,
+                            borderColor: '#3498db',
+                            backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                            tension: 0.4,
+                            fill: true,
+                            borderWidth: 2,
+                            pointRadius: 0
+                        },
+                        {
+                            label: 'MA 30',
+                            data: priceData.ma30,
+                            borderColor: '#07ff00',
+                            borderWidth: 1,
+                            tension: 0.4,
+                            pointRadius: 0
+                        },
+                        {
+                            label: 'MA 50',
+                            data: priceData.ma50,
+                            borderColor: '#fffc00',
+                            borderWidth: 1,
+                            tension: 0.4,
+                            pointRadius: 0
+                        },
+                        {
+                            label: 'BUY Signals',
+                            data: buyMarkers,
+                            type: 'scatter',
+                            backgroundColor: '#ff0000',
+                            pointRadius: 6,
+                            pointStyle: 'triangle'
+                        },
+                        {
+                            label: 'TAKE PROFIT',
+                            data: sellMarkers['TAKE_PROFIT'],
+                            type: 'scatter',
+                            backgroundColor: '#27ae60',
+                            pointRadius: 5,
+                            pointStyle: 'circle'
+                        },
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        },
+                        y: {
+                            beginAtZero: false,
+                            title: {
+                                display: true,
+                                text: 'Price (IDR)'
+                            }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        },
+                        legend: {
+                            position: 'top',
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderEnhancedRSIChart(priceData, rsiBuy, rsiSell) {
+            const ctx = document.getElementById('rsiChart').getContext('2d');
+            
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: priceData.dates.map(date => {
+                        const d = new Date(date);
+                        return d.toLocaleDateString('id-ID', { month: 'short', year: '2-digit' });
+                    }),
+                    datasets: [{
+                        label: 'RSI 14',
+                        data: priceData.rsi,
+                        borderColor: '#9b59b6',
+                        tension: 0.4,
+                        fill: false,
+                        borderWidth: 2,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            min: 0,
+                            max: 100,
+                            ticks: {
+                                callback: function(value) {
+                                    if (value === rsiBuy) return `BUY ${value}`;
+                                    if (value === rsiSell) return `SELL ${value}`;
+                                    if (value === 50) return `50 (Neutral)`;
+                                    return value;
+                                }
+                            },
+                            grid: {
+                                color: function(context) {
+                                    if (context.tick.value === rsiBuy) return '#27ae60';
+                                    if (context.tick.value === rsiSell) return '#e74c3c';
+                                    if (context.tick.value === 50) return '#95a5a6';
+                                    return '#e9ecef';
+                                }
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    },
+                    plugins: {
+                        annotation: {
+                            annotations: {
+                                buyLine: {
+                                    type: 'line',
+                                    yMin: rsiBuy,
+                                    yMax: rsiBuy,
+                                    borderColor: '#27ae60',
+                                    borderWidth: 2,
+                                    borderDash: [5, 5],
+                                    label: {
+                                        display: true,
+                                        content: `BUY ZONE: RSI ≤ ${rsiBuy}`,
+                                        position: 'start',
+                                        backgroundColor: '#27ae60',
+                                        color: 'white',
+                                        font: { weight: 'bold' }
+                                    }
+                                },
+                                sellLine: {
+                                    type: 'line',
+                                    yMin: rsiSell,
+                                    yMax: rsiSell,
+                                    borderColor: '#e74c3c',
+                                    borderWidth: 2,
+                                    borderDash: [5, 5],
+                                    label: {
+                                        display: true,
+                                        content: `SELL ZONE: RSI ≥ ${rsiSell}`,
+                                        position: 'end',
+                                        backgroundColor: '#e74c3c',
+                                        color: 'white',
+                                        font: { weight: 'bold' }
+                                    }
+                                },
+                                oversold: {
+                                    type: 'box',
+                                    yMin: 0,
+                                    yMax: 30,
+                                    backgroundColor: 'rgba(39, 174, 96, 0.1)',
+                                    borderWidth: 0
+                                },
+                                overbought: {
+                                    type: 'box',
+                                    yMin: 70,
+                                    yMax: 100,
+                                    backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                                    borderWidth: 0
+                                }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `RSI: ${context.parsed.y.toFixed(2)}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ========== VOLUME SUBCHART FUNCTION ==========
+        function renderVolumeSubchart(priceData) {
+            const ctx = document.getElementById('volumeSubchart').getContext('2d');
+            
+            // Debug data structure
+            console.log("Volume data available:", priceData.volumes);
+            console.log("Prices data available:", priceData.prices);
+            
+            // Fallback jika data tidak ada
+            const volumes = priceData.volumes || 
+                           priceData.volume || 
+                           Array(priceData.dates?.length || 100).fill(1000000);
+            
+            const prices = priceData.prices || 
+                          priceData.close || 
+                          Array(priceData.dates?.length || 100).fill(1000);
+            
+            const dates = priceData.dates || 
+                         Array.from({length: volumes.length}, (_, i) => `Day ${i+1}`);
+            
+            console.log("Using volumes:", volumes.length, "items");
+            console.log("Using prices:", prices.length, "items");
+            
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: dates.map(date => {
+                        if (typeof date === 'string' && date.includes('-')) {
+                            const d = new Date(date);
+                            return d.toLocaleDateString('id-ID', { month: 'short', day: 'numeric' });
+                        }
+                        return date;
+                    }),
+                    datasets: [{
+                        label: 'Volume',
+                        data: volumes,
+                        backgroundColor: volumes.map((volume, index) => {
+                            if (index === 0) return 'rgba(52, 152, 219, 0.7)';
+                            const priceChange = prices[index] - prices[index - 1];
+                            return priceChange >= 0 ? 
+                                'rgba(39, 174, 96, 0.7)' : 'rgba(231, 76, 60, 0.7)';
+                        }),
+                        borderColor: volumes.map((volume, index) => {
+                            if (index === 0) return '#3498db';
+                            const priceChange = prices[index] - prices[index - 1];
+                            return priceChange >= 0 ? '#27ae60' : '#e74c3c';
+                        }),
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            display: false,
+                            grid: { display: false }
+                        },
+                        y: {
+                            display: true,
+                            beginAtZero: true,
+                            ticks: {
+                                font: { size: 9 },
+                                callback: function(value) {
+                                    if (value >= 1000000) return (value/1000000).toFixed(1) + 'M';
+                                    if (value >= 1000) return (value/1000).toFixed(0) + 'K';
+                                    return value;
+                                }
+                            },
+                            grid: {
+                                color: 'rgba(0,0,0,0.05)'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: function(context) {
+                                    return `Volume: ${context.parsed.y.toLocaleString()}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ========== MACD SUBCHART FUNCTION ==========
+        function renderMACDSubchart(priceData) {
+            const ctx = document.getElementById('macdSubchart').getContext('2d');
+            
+            // Debug MACD data structure
+            console.log("MACD Line data:", priceData.macdLine);
+            console.log("MACD Signal data:", priceData.macdSignal); 
+            console.log("MACD Histogram data:", priceData.macdHistogram);
+            
+            // Fallback data jika tidak ada
+            const macdData = priceData.macdLine || 
+                            priceData.macd || 
+                            Array(priceData.dates?.length || 100).fill(0).map((_, i) => Math.sin(i * 0.1) * 2);
+            
+            const signalData = priceData.macdSignal || 
+                              priceData.signal || 
+                              Array(priceData.dates?.length || 100).fill(0).map((_, i) => Math.cos(i * 0.1) * 1.5);
+            
+            const histogramData = priceData.macdHistogram || 
+                                 priceData.histogram || 
+                                 macdData.map((macd, i) => macd - signalData[i]);
+            
+            const dates = priceData.dates || 
+                         Array.from({length: macdData.length}, (_, i) => `Day ${i+1}`);
+            
+            console.log("Using MACD data points:", macdData.length);
+            
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: dates.map(date => {
+                        if (typeof date === 'string' && date.includes('-')) {
+                            const d = new Date(date);
+                            // FORMAT BARU: "dd-mm-yy" (21-11-23)
+                            const day = d.getDate().toString().padStart(2, '0');
+                            const month = (d.getMonth() + 1).toString().padStart(2, '0');
+                            const year = d.getFullYear().toString().slice(-2);
+                            return `${day}-${month}-${year}`;
+                        }
+                        return date;
+                    }),
+                    datasets: [
+                        {
+                            label: 'MACD Histogram',
+                            data: histogramData,
+                            type: 'bar',
+                            backgroundColor: histogramData.map(value => 
+                                value >= 0 ? 'rgba(39, 174, 96, 0.7)' : 'rgba(231, 76, 60, 0.7)'
+                            ),
+                            borderColor: histogramData.map(value => 
+                                value >= 0 ? '#27ae60' : '#e74c3c'
+                            ),
+                            borderWidth: 1,
+                            order: 2
+                        },
+                        {
+                            label: 'MACD Line',
+                            data: macdData,
+                            type: 'line',
+                            borderColor: '#3498db',
+                            borderWidth: 1.5,
+                            tension: 0.1,
+                            pointRadius: 0,
+                            fill: false,
+                            order: 0
+                        },
+                        {
+                            label: 'Signal Line',
+                            data: signalData,
+                            type: 'line',
+                            borderColor: '#e74c3c',
+                            borderWidth: 1.5,
+                            tension: 0.1,
+                            pointRadius: 0,
+                            fill: false,
+                            order: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            display: true,
+                            grid: { display: false },
+                            ticks: {
+                                font: { size: 9 },
+                                maxTicksLimit: 8
+                            }
+                        },
+                        y: {
+                            display: true,
+                            beginAtZero: false,
+                            ticks: {
+                                font: { size: 9 }
+                            },
+                            grid: {
+                                color: 'rgba(0,0,0,0.05)'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: function(context) {
+                                    const datasetLabel = context.dataset.label || '';
+                                    const value = context.parsed.y;
+                                    return `${datasetLabel}: ${value.toFixed(4)}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Initialize on load
+        window.addEventListener('load', () => {
+            calculateRisk();
+            
+            // Auto-analyze BBRI on load after short delay
+            setTimeout(() => {
+                analyzeStock();
+            }, 1500);
+        });
+    </script>
+</body>
+</html>
